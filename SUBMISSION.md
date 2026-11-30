@@ -1,8 +1,8 @@
-# Submission — Second Opinion
+# Submission — Material Verdict
 
 ## Short summary (paste into the portal's Summary field)
 
-**Second Opinion** turns a single SEC filing change into a materiality call you
+**Material Verdict** turns a single SEC filing change into a materiality call you
 can trust. Paste the before/after of a filing passage (a 10-K/10-Q risk factor,
 a liquidity note) and a crew of agents investigates it live: **The Reader**
 (Haiku) summarizes what changed, then **The Skeptic** and **The Optimist**
