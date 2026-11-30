@@ -219,6 +219,20 @@
   .verdict dt{font-family:var(--display);font-size:10.5px;letter-spacing:.14em;
     text-transform:uppercase;color:var(--muted);margin-bottom:2px}
   .verdict dd{margin:0;font-size:13.5px;color:var(--ink);opacity:.92}
+  .trace{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .trace-head{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;
+    border-bottom:1px solid var(--line);font-family:var(--display);font-size:11px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--muted)}
+  .trace-log{padding:8px 14px 12px;font-family:var(--display);font-size:12px;line-height:1.75;
+    max-height:230px;overflow-y:auto}
+  .trace-line{display:flex;gap:10px;align-items:baseline}
+  .trace-line .tt{color:var(--muted);font-variant-numeric:tabular-nums;flex:none;min-width:42px}
+  .trace-line .ic{flex:none;width:12px;text-align:center}
+  .trace-line.start .ic{color:var(--accent-2)}
+  .trace-line.done .ic{color:var(--good)}
+  .trace-line.verdict{font-weight:700}
+  .trace-line.verdict .ic{color:var(--gold-ink)}
+  .trace-line .tx{color:var(--ink);overflow:hidden;text-overflow:ellipsis}
   .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:26px;
     font-family:var(--display);letter-spacing:.04em}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -354,6 +368,11 @@
           </div>
         </div>
       </div>
+
+      <div class="trace" id="traceWrap" hidden>
+        <div class="trace-head"><span>Agent trace</span><span id="traceCount"></span></div>
+        <div class="trace-log" id="traceLog"></div>
+      </div>
     </section>
   </div>
 
@@ -487,6 +506,22 @@ function setMode(m){
 const BODY={context:"b-context",bear:"b-bear",bull:"b-bull",chair:"b-chair"};
 const CARD={context:"a-context",bear:"a-bear",bull:"a-bull",chair:"a-chair"};
 const JUDGE_THINKING="Weighing the Skeptic against the Optimist…";
+const TRACE_LABEL={context:"The Reader · haiku",bear:"The Skeptic · sonnet",bull:"The Optimist · sonnet",chair:"The Judge · sonnet"};
+let traceT0=0;
+function clearTrace(){ $("traceLog").innerHTML=""; $("traceWrap").hidden=true; $("traceCount").textContent=""; }
+function trace(kind,text){
+  if($("traceWrap").hidden) $("traceWrap").hidden=false;
+  const t=((Date.now()-traceT0)/1000).toFixed(1);
+  const icon=kind==="start"?"▶":kind==="verdict"?"⚖":"✓";
+  const d=document.createElement("div"); d.className="trace-line "+kind;
+  const tt=document.createElement("span"); tt.className="tt"; tt.textContent=t+"s";
+  const ic=document.createElement("span"); ic.className="ic"; ic.textContent=icon;
+  const tx=document.createElement("span"); tx.className="tx"; tx.textContent=text;
+  d.append(tt,ic,tx); $("traceLog").appendChild(d);
+  $("traceLog").scrollTop=$("traceLog").scrollHeight;
+  $("traceCount").textContent=$("traceLog").children.length+" events";
+}
+function leanShort(l){ return l==="SPLIT"?"committee split":("sided with The "+(l==="SKEPTIC"?"Skeptic":"Optimist")); }
 
 function setBadge(mode){
   // 'demo' = no backend (canned data) · 'ready' = backend up · 'running' = live agents
@@ -500,6 +535,7 @@ function reset(){
   ["context","bear","bull"].forEach(k=>{$(BODY[k]).textContent="";$(BODY[k]).classList.remove("caret");});
   ["context","bear","bull","chair"].forEach(k=>$(CARD[k]).className="agent");
   $("b-chair").textContent="";$("vConf").textContent="";$("vLeaned").hidden=true;
+  clearTrace();
   $("ruling").classList.remove("show");
   $("scoreNum").textContent="—";$("scoreNum").style.color="";
   $("scoreCap").textContent="awaiting ruling";$("scoreCap").style.color="";
@@ -568,12 +604,16 @@ async function runLive(text){
           if(ev.agent==="chair"){ $("b-chair").textContent=JUDGE_THINKING; }
           if(!reduce) c.scrollIntoView({behavior:"smooth",block:"center"});
         }
+        if(ev.agent in TRACE_LABEL) trace("start",TRACE_LABEL[ev.agent]+" started");
       }else if(ev.type==="end"){
         if(ev.agent in CARD){$(CARD[ev.agent]).className="agent done";}
         const el=$(BODY[ev.agent]); if(el) el.classList.remove("caret");
+        if(ev.agent in TRACE_LABEL) trace("done",TRACE_LABEL[ev.agent]+" finished");
       }else if(ev.type==="ruling"){
         $("a-chair").className="agent done"; $("b-chair").textContent="Verdict delivered ↓";
+        trace("done",TRACE_LABEL.chair+" finished");
         await fillRuling(ev);
+        trace("verdict","Verdict: "+ev.score+"/10"+(ev.confidence!=null?(" · "+ev.confidence+"% conf"):"")+(ev.leaned?(" · "+leanShort(ev.leaned)):""));
       }else if(ev.type==="error"){
         const n=$("notice");n.hidden=false;
         n.innerHTML="<b>Live agent error:</b> "+escapeHtml(ev.message||"unknown")+
@@ -601,10 +641,11 @@ async function type(elId,text){
 }
 async function runAgentMock(key,text){
   const c=$(CARD[key]);c.className="agent active";
+  trace("start",TRACE_LABEL[key]+" started");
   if(!reduce) c.scrollIntoView({behavior:"smooth",block:"center"});
   await sleep(reduce?0:360);
   await type(BODY[key],text);
-  c.className="agent done";await sleep(reduce?0:150);
+  c.className="agent done";trace("done",TRACE_LABEL[key]+" finished");await sleep(reduce?0:150);
 }
 async function runMock(text){
   setBadge("demo");
@@ -619,9 +660,12 @@ async function runMock(text){
   await runAgentMock("bear",c.bear);
   await runAgentMock("bull",c.bull);
   $("a-chair").className="agent active";$("b-chair").textContent=JUDGE_THINKING;
+  trace("start",TRACE_LABEL.chair+" started");
   if(!reduce){ $("a-chair").scrollIntoView({behavior:"smooth",block:"center"}); await sleep(850); }
   $("a-chair").className="agent done";$("b-chair").textContent="Verdict delivered ↓";
+  trace("done",TRACE_LABEL.chair+" finished");
   await fillRuling(c);
+  trace("verdict","Verdict: "+c.score+"/10"+(c.confidence!=null?(" · "+c.confidence+"% conf"):"")+(c.leaned?(" · "+leanShort(c.leaned)):""));
 }
 
 /* ===== run ============================================================= */
@@ -630,6 +674,7 @@ async function run(){
   running=true;$("run").disabled=true;$("notice").hidden=true;
   const text=$("delta").value.trim();
   if(!text){$("run").disabled=false;running=false;return;}
+  traceT0=Date.now();
   if(mode==="demo"){
     await runMock(text);           // user chose demo -> canned data, no spend
   }else{
