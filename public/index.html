@@ -66,6 +66,7 @@
   h1 .a{color:var(--accent)}
   .hdr-right{display:flex;align-items:center;gap:10px;align-self:center}
   .tagline{color:var(--muted);font-size:13.5px;margin:6px 0 0;max-width:54ch}
+  .tagline b{color:var(--ink);font-weight:600}
   .guide-link{margin:8px 0 0}
   .guide-link a{font-family:var(--display);font-size:12.5px;font-weight:700;letter-spacing:.03em;
     color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
@@ -200,8 +201,13 @@
   .score-conf{font-family:var(--display);font-size:10.5px;color:var(--muted);margin-top:2px;
     font-variant-numeric:tabular-nums}
   .verdict{padding:18px 18px 20px}
-  .verdict h3{margin:0 0 4px;font-family:var(--display);font-size:11px;letter-spacing:.2em;
+  .ruling-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
+  .verdict h3{margin:0;font-family:var(--display);font-size:11px;letter-spacing:.2em;
     text-transform:uppercase;color:var(--gold-ink)}
+  .copy-btn{font-family:var(--display);font-size:10.5px;font-weight:700;letter-spacing:.06em;
+    color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:6px;
+    padding:5px 10px;cursor:pointer}
+  .copy-btn:hover{color:var(--ink);border-color:var(--accent)}
   .verdict .v-line{font-size:16px;font-weight:600;margin:0 0 10px}
   .leaned{display:inline-flex;align-items:center;gap:6px;font-family:var(--display);
     font-size:11px;font-weight:700;letter-spacing:.04em;padding:5px 10px;border-radius:6px;
@@ -261,7 +267,7 @@
     </div>
   </header>
 
-  <p class="tagline">One SEC filing change goes in. A crew of agents investigates it — extract, argue both sides, rule — and you watch every handoff. This is the live view a judge opens.</p>
+  <p class="tagline"><b>Is this filing change a red flag — or nothing?</b> Four AI agents debate it and a judge rules, in seconds — and you watch every step.</p>
   <p class="guide-link"><a href="guide.html">New here? Read the 1-minute guide →</a></p>
 
   <div class="grid" style="margin-top:20px">
@@ -337,7 +343,7 @@
             <div class="score-conf" id="vConf"></div>
           </div>
           <div class="verdict">
-            <h3>Chair's ruling</h3>
+            <div class="ruling-head"><h3>The Judge's verdict</h3><button class="copy-btn" id="copyBtn" type="button">Copy</button></div>
             <p class="v-line" id="vLine">The committee has not met yet.</p>
             <div class="leaned" id="vLeaned" hidden></div>
             <p class="v-plain" id="vPlain" hidden></p>
@@ -471,7 +477,7 @@ THIS YEAR:
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
-let running=false, backendUp=false, mode="live";
+let running=false, backendUp=false, mode="live", lastRuling=null;
 function setMode(m){
   mode=m;
   $("mLive").classList.toggle("is-on", m==="live");
@@ -512,6 +518,7 @@ function colorFor(score){return css(score>=7?"--crit":score>=4?"--warn":"--good"
 function escapeHtml(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
 
 async function fillRuling(o){
+  lastRuling=o;
   const r=$("ruling");r.classList.add("show");
   if(!reduce) r.scrollIntoView({behavior:"smooth",block:"center"});
   const col=colorFor(o.score);
@@ -689,6 +696,23 @@ document.querySelectorAll(".chip").forEach(ch=>ch.addEventListener("click",()=>{
 $("run").addEventListener("click",run);
 $("mLive").addEventListener("click",()=>{ if(!$("mLive").disabled) setMode("live"); });
 $("mDemo").addEventListener("click",()=>setMode("demo"));
+$("copyBtn").addEventListener("click",async ()=>{
+  if(!lastRuling) return;
+  const o=lastRuling;
+  const lean=o.leaned?("Committee: "+(o.leaned==="SPLIT"?"split":"sided with The "+(o.leaned==="SKEPTIC"?"Skeptic":"Optimist"))):"";
+  const lines=[
+    "MATERIAL VERDICT",
+    "Verdict: "+(o.verdict||""),
+    "Materiality: "+o.score+"/10"+(o.confidence!=null?(" · confidence "+o.confidence+"%"):""),
+    lean,
+    o.plain?("Plain English: "+o.plain.replace(/^In plain terms:\s*/i,"")):"",
+    o.why?("Why: "+o.why):"",
+    o.watch?("Watch next: "+o.watch):""
+  ].filter(Boolean);
+  try{ await navigator.clipboard.writeText(lines.join("\n")); $("copyBtn").textContent="Copied ✓"; }
+  catch(e){ $("copyBtn").textContent="Press ⌘C"; }
+  setTimeout(()=>$("copyBtn").textContent="Copy",1500);
+});
 </script>
 </body>
 </html>
