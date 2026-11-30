@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Delta War-Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Delta War-Room — a multi-agent "mission control": one SEC filing change
+     is investigated by a crew of agents you watch work. Light + dark. */
+
+  /* LIGHT is the base palette (defined first, always complete). */
+  :root{
+    --bg:#f3f4f8; --panel:#ffffff; --panel-2:#f1f2f6; --field:#f7f8fb;
+    --line:#dadde6; --done-line:#b7dcc6; --dot-idle:#c3c8d4; --seg-idle:#dfe2ea;
+    --ink:#1b1e28; --muted:#5b6274;
+    --accent:#e63341; --accent-2:#ffcf33; --gold-ink:#946600;
+    --good:#1f8f57; --warn:#b4760c; --crit:#d12535;
+    --display:"JetBrains Mono",ui-monospace,monospace;
+    --body:"Sora",system-ui,sans-serif;
+    color-scheme:light;
+  }
+  /* DARK — when the viewer prefers it and hasn't forced light... */
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#0b0d13; --panel:#141824; --panel-2:#1a1f2e; --field:#0b0d13;
+      --line:#2a3042; --done-line:#324a3c; --dot-idle:#394058; --seg-idle:#2b3043;
+      --ink:#e9ebf2; --muted:#888fa6;
+      --accent:#e63341; --accent-2:#ffd23f; --gold-ink:#ffd23f;
+      --good:#43b581; --warn:#f0a93b; --crit:#e6414e;
+      color-scheme:dark;
+    }
+  }
+  /* ...and when the viewer forces dark explicitly. */
+  :root[data-theme="dark"]{
+    --bg:#0b0d13; --panel:#141824; --panel-2:#1a1f2e; --field:#0b0d13;
+    --line:#2a3042; --done-line:#324a3c; --dot-idle:#394058; --seg-idle:#2b3043;
+    --ink:#e9ebf2; --muted:#888fa6;
+    --accent:#e63341; --accent-2:#ffd23f; --gold-ink:#ffd23f;
+    --good:#43b581; --warn:#f0a93b; --crit:#e6414e;
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(230,51,65,.09), transparent 60%),
+      var(--bg);
+    color:var(--ink);font-family:var(--body);line-height:1.5;
+    -webkit-font-smoothing:antialiased;background-attachment:fixed;}
+  .wrap{max-width:1160px;margin:0 auto;padding:22px 20px 60px}
+
+  header{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;
+    justify-content:space-between;border-bottom:1px solid var(--line);
+    padding-bottom:18px;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .invader{width:34px;height:34px;flex:none}
+  .invader rect{fill:var(--accent)}
+  .eyebrow{font-family:var(--display);font-size:11px;letter-spacing:.32em;
+    color:var(--muted);text-transform:uppercase;margin:0 0 3px}
+  h1{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:.02em;
+    margin:0;text-wrap:balance}
+  h1 .a{color:var(--accent)}
+  .hdr-right{display:flex;align-items:center;gap:10px;align-self:center}
+  .tagline{color:var(--muted);font-size:13.5px;margin:6px 0 0;max-width:54ch}
+  .guide-link{margin:8px 0 0}
+  .guide-link a{font-family:var(--display);font-size:12.5px;font-weight:700;letter-spacing:.03em;
+    color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
+  .guide-link a:hover{border-bottom-color:var(--accent)}
+  .badge{font-family:var(--display);font-size:11px;letter-spacing:.14em;
+    color:#121318;background:var(--accent-2);padding:6px 10px;border-radius:5px;
+    font-weight:700;white-space:nowrap}
+  .badge.live{background:var(--good);color:#fff}
+
+  .budget{min-width:132px}
+  .budget-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
+  .budget-lbl{font-family:var(--display);font-size:9.5px;letter-spacing:.18em;color:var(--muted)}
+  .budget-txt{font-family:var(--display);font-size:11px;font-weight:700;color:var(--ink);
+    font-variant-numeric:tabular-nums}
+  .budget-bar{height:6px;border-radius:4px;background:var(--seg-idle);overflow:hidden}
+  .budget-bar span{display:block;height:100%;width:0;background:var(--good);
+    border-radius:4px;transition:width .5s ease, background .3s}
+
+  .themebtn{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+  .themebtn:hover{border-color:var(--accent)}
+  .themebtn svg{width:18px;height:18px;display:none;stroke:currentColor;fill:none;stroke-width:2}
+  .themebtn.is-dark .sun{display:block}
+  .themebtn.is-light .moon{display:block}
+
+  .settings-wrap{position:relative}
+  .popover{position:absolute;right:0;top:46px;z-index:20;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:10px;min-width:180px;
+    box-shadow:0 14px 34px -12px rgba(0,0,0,.45)}
+  .pop-title{margin:0 0 6px;font-family:var(--display);font-size:10px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted)}
+  .popover label{display:flex;align-items:center;gap:9px;padding:6px 4px;font-size:13px;
+    color:var(--ink);cursor:pointer;user-select:none}
+  .popover input{accent-color:var(--accent);width:15px;height:15px;flex:none}
+  body.hide-budget #budget{display:none !important}
+  body.hide-theme #theme{display:none !important}
+  body.hide-mode #modeSeg,body.hide-mode #badge{display:none !important}
+
+  .grid{display:grid;grid-template-columns:330px 1fr;gap:20px;align-items:start}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .pad{padding:16px 16px 18px}
+  .label{font-family:var(--display);font-size:11px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+
+  textarea{width:100%;min-height:210px;resize:vertical;background:var(--field);
+    color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:12px;
+    font-family:var(--display);font-size:12.5px;line-height:1.55}
+  textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .run{width:100%;margin-top:12px;background:var(--accent);color:#fff;border:0;
+    border-radius:9px;padding:13px;font-family:var(--display);font-weight:700;
+    font-size:13px;letter-spacing:.12em;cursor:pointer;transition:filter .15s}
+  .run:hover{filter:brightness(1.08)}
+  .run:disabled{opacity:.5;cursor:default}
+  .modeseg{display:flex;gap:4px;margin-top:12px;background:var(--panel-2);
+    border:1px solid var(--line);border-radius:9px;padding:4px}
+  .seg-btn{flex:1;font-family:var(--display);font-size:11px;letter-spacing:.05em;
+    font-weight:700;color:var(--muted);background:transparent;border:0;border-radius:6px;
+    padding:8px 6px;cursor:pointer;transition:background .15s,color .15s}
+  .seg-btn.is-on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .seg-btn:hover:not(.is-on):not(:disabled){color:var(--ink)}
+  .seg-btn:disabled{opacity:.4;cursor:not-allowed}
+  .hint{color:var(--muted);font-size:12px;margin:12px 0 0;line-height:1.5}
+  .hint b{color:var(--ink);font-weight:600}
+  .notice{color:var(--gold-ink);font-size:12.5px;margin:12px 0 0;line-height:1.5;
+    background:color-mix(in srgb, var(--gold-ink) 10%, transparent);
+    border:1px solid color-mix(in srgb, var(--gold-ink) 34%, transparent);
+    padding:9px 11px;border-radius:7px}
+  .notice b{font-weight:700}
+  .samples{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+  .chip{font-family:var(--display);font-size:11px;letter-spacing:.04em;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--muted);
+    padding:6px 9px;border-radius:6px;cursor:pointer}
+  .chip:hover{color:var(--ink);border-color:var(--accent)}
+  .chip.real{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--ink)}
+  .chip.real::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+    background:var(--accent);margin-right:6px;vertical-align:middle}
+  .samples-note{margin:8px 0 0;font-size:11px;color:var(--muted);line-height:1.4}
+  .real-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);
+    vertical-align:middle}
+
+  .flow{display:flex;flex-direction:column;gap:14px}
+  .debate{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:560px){.debate{grid-template-columns:1fr}}
+  .agent{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;transition:border-color .25s, box-shadow .25s;position:relative}
+  .agent.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),
+    0 10px 30px -14px rgba(230,51,65,.6)}
+  .agent.done{border-color:var(--done-line)}
+  .agent-top{display:flex;align-items:center;gap:11px;padding:13px 14px;
+    border-bottom:1px solid var(--line)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--dot-idle);flex:none;position:relative}
+  .active .dot{background:var(--accent-2)}
+  .active .dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;
+    border:1px solid var(--accent-2);animation:ping 1s ease-out infinite}
+  .done .dot{background:var(--good)}
+  @keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+  .who{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.05em}
+  .role{color:var(--muted);font-size:11.5px;margin-top:1px}
+  .model{margin-left:auto;font-family:var(--display);font-size:10.5px;letter-spacing:.06em;
+    color:var(--muted);background:var(--field);border:1px solid var(--line);
+    padding:4px 7px;border-radius:5px;white-space:nowrap}
+  .side{font-family:var(--display);font-size:10px;letter-spacing:.14em;font-weight:700;
+    padding:3px 7px;border-radius:4px;margin-left:auto}
+  .side.bear{color:var(--crit);background:color-mix(in srgb, var(--crit) 15%, transparent)}
+  .side.bull{color:var(--good);background:color-mix(in srgb, var(--good) 16%, transparent)}
+  .agent-body{padding:13px 15px 15px;font-size:13.5px;color:var(--ink);min-height:20px;
+    white-space:pre-wrap}
+  .agent-body:empty::before{content:"waiting\2026";color:var(--muted);opacity:.7;
+    font-family:var(--display);font-size:12px}
+  .caret::after{content:"\258D";color:var(--gold-ink);animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .handoff{display:flex;align-items:center;justify-content:center;gap:8px;
+    color:var(--muted);opacity:.75;font-family:var(--display);font-size:10px;letter-spacing:.2em}
+  .handoff .ln{height:1px;width:40px;background:var(--line)}
+
+  .ruling{border:1px solid var(--line);border-radius:12px;background:
+    linear-gradient(180deg,var(--panel-2),var(--panel));overflow:hidden;
+    opacity:.5;transition:opacity .4s}
+  .ruling.show{opacity:1;border-color:color-mix(in srgb, var(--gold-ink) 55%, var(--line))}
+  .ruling-grid{display:grid;grid-template-columns:150px 1fr;gap:0}
+  @media (max-width:560px){.ruling-grid{grid-template-columns:1fr}}
+  .score{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;padding:20px 14px;border-right:1px solid var(--line)}
+  @media (max-width:560px){.score{border-right:0;border-bottom:1px solid var(--line)}}
+  .score-num{font-family:var(--display);font-weight:700;font-size:46px;line-height:1}
+  .score-max{color:var(--muted);font-size:13px;font-family:var(--display)}
+  .meter{display:flex;gap:3px;margin-top:4px}
+  .seg{width:9px;height:7px;border-radius:2px;background:var(--seg-idle)}
+  .score-cap{font-family:var(--display);font-size:10px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted)}
+  .verdict{padding:18px 18px 20px}
+  .verdict h3{margin:0 0 4px;font-family:var(--display);font-size:11px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--gold-ink)}
+  .verdict .v-line{font-size:16px;font-weight:600;margin:0 0 10px}
+  .v-plain{font-size:14.5px;line-height:1.5;color:var(--ink);margin:0 0 14px;padding:10px 12px;
+    background:color-mix(in srgb, var(--gold-ink) 9%, transparent);
+    border-left:3px solid var(--gold-ink);border-radius:0 7px 7px 0}
+  .verdict dl{margin:0;display:grid;gap:10px}
+  .verdict dt{font-family:var(--display);font-size:10.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .verdict dd{margin:0;font-size:13.5px;color:var(--ink);opacity:.92}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:26px;
+    font-family:var(--display);letter-spacing:.04em}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg class="invader" viewBox="0 0 11 10" aria-hidden="true">
+        <rect x="3" y="0" width="1" height="1"/><rect x="7" y="0" width="1" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/>
+        <rect x="2" y="2" width="7" height="3"/>
+        <rect x="4" y="3" width="1" height="1" fill="var(--bg)"/><rect x="6" y="3" width="1" height="1" fill="var(--bg)"/>
+        <rect x="1" y="5" width="9" height="1"/>
+        <rect x="1" y="6" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/>
+        <rect x="3" y="6" width="5" height="1"/>
+        <rect x="3" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/>
+      </svg>
+      <div>
+        <p class="eyebrow">SSI Agent-A-Thon · Multi-agent</p>
+        <h1>Delta War&#8209;Room</h1>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="budget" id="budget" title="LiteLLM spend on your $25 key">
+        <div class="budget-top"><span class="budget-lbl">BUDGET</span><span class="budget-txt" id="budgetText">$— / $25</span></div>
+        <div class="budget-bar"><span id="budgetFill"></span></div>
+      </div>
+      <span class="badge" id="badge">DEMO · MOCK DATA</span>
+      <button class="themebtn is-dark" id="theme" aria-label="Toggle light or dark theme">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+      <div class="settings-wrap">
+        <button class="themebtn" id="gear" aria-label="Display settings" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" style="display:block"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>
+        </button>
+        <div class="popover" id="settings" hidden>
+          <p class="pop-title">Show on page</p>
+          <label><input type="checkbox" id="opt-budget" checked><span>Budget meter</span></label>
+          <label><input type="checkbox" id="opt-mode" checked><span>Live / Demo flag</span></label>
+          <label><input type="checkbox" id="opt-theme" checked><span>Theme toggle</span></label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <p class="tagline">One SEC filing change goes in. A crew of agents investigates it — extract, argue both sides, rule — and you watch every handoff. This is the live view a judge opens.</p>
+  <p class="guide-link"><a href="guide.html">New here? Read the 1-minute guide →</a></p>
+
+  <div class="grid" style="margin-top:20px">
+    <section class="card pad">
+      <p class="label">The filing change</p>
+      <textarea id="delta" spellcheck="false"></textarea>
+      <div class="modeseg" id="modeSeg" aria-label="Data mode">
+        <button class="seg-btn is-on" data-m="live" id="mLive">● LIVE AGENTS</button>
+        <button class="seg-btn" data-m="demo" id="mDemo">○ DEMO DATA</button>
+      </div>
+      <button class="run" id="run">▶ RUN INVESTIGATION</button>
+      <div class="samples">
+        <button class="chip" data-s="carrier">Carrier risk</button>
+        <button class="chip" data-s="going">Going concern</button>
+        <button class="chip" data-s="buyback">Buyback pause</button>
+        <button class="chip real" data-s="bbby">Bed Bath &amp; Beyond</button>
+        <button class="chip real" data-s="chegg">Chegg · AI</button>
+      </div>
+      <p class="samples-note">Grey = made-up (work in Demo). <span class="real-dot"></span> = real public filings (run in Live).</p>
+      <p class="notice" id="notice" hidden></p>
+      <p class="hint"><b>Live</b> runs the agents on your LiteLLM key and reads whatever you type. <b>Demo</b> replays 3 built-in sample cases with no API spend — handy for rehearsing a walkthrough.</p>
+    </section>
+
+    <section class="flow">
+      <div class="agent" id="a-context">
+        <div class="agent-top">
+          <span class="dot"></span>
+          <div><div class="who">THE READER</div><div class="role">Context · summarizes what changed</div></div>
+          <span class="model">claude-haiku</span>
+        </div>
+        <div class="agent-body" id="b-context"></div>
+      </div>
+
+      <div class="handoff"><span class="ln"></span>HANDS OFF TO THE COMMITTEE<span class="ln"></span></div>
+
+      <div class="debate">
+        <div class="agent" id="a-bear">
+          <div class="agent-top">
+            <span class="dot"></span>
+            <div><div class="who">THE SKEPTIC</div><div class="role">Bear · argues it's a red flag</div></div>
+            <span class="side bear">MATERIAL</span>
+          </div>
+          <div class="agent-body" id="b-bear"></div>
+        </div>
+        <div class="agent" id="a-bull">
+          <div class="agent-top">
+            <span class="dot"></span>
+            <div><div class="who">THE OPTIMIST</div><div class="role">Bull · argues it's routine</div></div>
+            <span class="side bull">NOISE</span>
+          </div>
+          <div class="agent-body" id="b-bull"></div>
+        </div>
+      </div>
+
+      <div class="handoff"><span class="ln"></span>CHAIR RULES<span class="ln"></span></div>
+
+      <div class="ruling" id="ruling">
+        <div class="ruling-grid">
+          <div class="score">
+            <div class="score-num" id="scoreNum">—</div>
+            <div class="score-max">materiality / 10</div>
+            <div class="meter" id="meter"></div>
+            <div class="score-cap" id="scoreCap">awaiting ruling</div>
+          </div>
+          <div class="verdict">
+            <h3>Chair's ruling</h3>
+            <p class="v-line" id="vLine">The committee has not met yet.</p>
+            <p class="v-plain" id="vPlain" hidden></p>
+            <dl>
+              <div><dt>Why</dt><dd id="vWhy">Run an investigation to see the crew reach a verdict.</dd></div>
+              <div><dt>Watch next</dt><dd id="vWatch">—</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">Context → Bear ⇄ Bull → Chair &nbsp;·&nbsp; <a href="guide.html" style="color:var(--accent);text-decoration:none">How it works →</a></p>
+</div>
+
+<script>
+/* ===== theme ============================================================ */
+const root=document.documentElement;
+function resolvedTheme(){
+  const a=root.getAttribute("data-theme");
+  if(a) return a;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function applyTheme(t){
+  root.setAttribute("data-theme",t);
+  try{localStorage.setItem("dwr-theme",t);}catch(e){}
+  const btn=document.getElementById("theme");
+  btn.classList.toggle("is-dark", t==="dark");
+  btn.classList.toggle("is-light", t==="light");
+}
+(function initTheme(){
+  let saved=null; try{saved=localStorage.getItem("dwr-theme");}catch(e){}
+  applyTheme(saved || resolvedTheme());
+})();
+document.getElementById("theme").addEventListener("click",()=>{
+  applyTheme(resolvedTheme()==="dark" ? "light" : "dark");
+});
+
+/* ===== cases (mock fallback) =========================================== */
+const CASES={
+  carrier:{delta:`Nimbus Logistics Inc. (fictional) — 10-K, Risk Factors
+
+PRIOR YEAR:
+"We rely on a limited number of third-party carriers. The loss of
+ one or more carriers could increase our costs."
+
+THIS YEAR:
+"We rely on a single third-party carrier for approximately 70% of
+ our freight volume. We do not have a long-term contract with this
+ carrier, and the loss of this relationship would have a material
+ adverse effect on our operations until alternative capacity is
+ secured, which could take several quarters."`,
+    context:`• Section: Risk Factors (10-K) — carrier / supplier concentration.
+• What changed: "a limited number of carriers" → "a single carrier for ~70% of freight volume," plus "no long-term contract."
+• Direction: materially stronger. The risk went from qualitative to a quantified, single-point dependency.`,
+    bear:`This is a textbook concentration risk that just got worse. "A limited number of carriers" became "a single carrier for ~70% of freight volume" with "no long-term contract" — a quantified, un-hedged dependency. Management's own words admit the loss "would have a material adverse effect" and that recovery "could take several quarters." Disclosure teams don't add that specificity unless the risk became real enough to fear liability for omitting it. For a logistics issuer, losing 70% of freight capacity for multiple quarters is close to an existential operating event.`,
+    bull:`The bear is reading intent into boilerplate. Nothing here says the relationship is actually at risk — a vague prior disclosure was simply made more specific, which counsel pushes every year to cut omission liability. Single-carrier reliance is common and often efficient in regional logistics, and "70%, no contract" can equally describe a stable, mutually dependent relationship. "Material adverse effect" and "several quarters" are the standard hedges in nearly every risk factor. Absent a concrete trigger — a termination notice, a pricing dispute — this is a wording upgrade, not new information.`,
+    score:8, verdict:`Material change — track it, don't dismiss it.`,
+    plain:`In plain terms: this company now leans on a single trucking partner for most of its deliveries — if that partner walks, shipments could stall for months.`,
+    why:`The bull is right that risk-factor language inflates over time, but moving from qualitative to a quantified 70% single-carrier dependency with no contract is a real information gain, not just phrasing. For a logistics issuer that concentration sits on the core operating model, which pushes it above a routine update.`,
+    watch:`Next 10-Q — whether the 70% figure moves or a second carrier appears, and any 8-K mentioning carrier or freight contracts.`},
+  going:{delta:`Halcyon Devices Inc. (fictional) — 10-Q, Liquidity
+
+PRIOR QUARTER:
+"We believe our existing cash will be sufficient to fund operations
+ for at least the next twelve months."
+
+THIS QUARTER:
+"Our recurring losses and negative operating cash flow raise
+ substantial doubt about our ability to continue as a going concern.
+ Our existing cash may not be sufficient to fund operations for the
+ next twelve months absent additional financing."`,
+    context:`• Section: Liquidity & Capital Resources (10-Q).
+• What changed: a clean 12-month sufficiency statement → an explicit "substantial doubt about our ability to continue as a going concern."
+• Direction: dramatically stronger — specific, legally weighted language.`,
+    bear:`"Going concern" and "substantial doubt" are not soft words — they are the exact phrase auditors require when survival is genuinely in question. The company dropped a clean "sufficient for twelve months" and replaced it with "may not be sufficient… absent additional financing." That is a company telling you it needs to raise money or cut deeply, and soon. Equity holders face dilution at best and wipeout at worst. This is the single most material line a filing can add.`,
+    bull:`Going-concern language is serious, but it is also frequently a conservative, auditor-driven flag cured within a quarter or two by a raise or a cost cut. Early-stage device companies trip this threshold routinely without failing. The sentence explicitly leaves the door open — "absent additional financing" — so a single funding round removes it. It signals financing risk, not a confirmed collapse.`,
+    score:9, verdict:`Highly material — this is the line that moves the stock.`,
+    plain:`In plain terms: the company is formally warning it may run out of money within a year unless it raises more cash.`,
+    why:`Both sides agree the language is heavy; the disagreement is only about cure odds. But a first-time going-concern flag is a discrete, high-impact information event regardless of outcome — the market reprices financing and dilution risk immediately. The bull's "often cured" point affects what to watch, not how material the change is.`,
+    watch:`Any 8-K or S-1/shelf registration signalling a raise; the next 10-Q for whether the going-concern language is removed or repeated.`},
+  buyback:{delta:`Cresset Media Inc. (fictional) — 8-K / earnings release
+
+PRIOR QUARTER:
+"The Board has authorized the continued execution of our $500M
+ share repurchase program."
+
+THIS QUARTER:
+"We have elected to temporarily pause share repurchases to preserve
+ balance-sheet flexibility while we evaluate strategic investment
+ opportunities."`,
+    context:`• Section: Capital allocation (8-K / earnings release).
+• What changed: "continued execution" of the buyback → "temporarily pause… to preserve balance-sheet flexibility."
+• Direction: a reversal in stated capital-allocation posture, softly worded.`,
+    bear:`Companies pause buybacks when they are worried about cash, not when things are going well. "Preserve balance-sheet flexibility" is the polite version of "we may need the money." Pulling a $500M program that was actively running removes a standing bid under the stock and often precedes weaker guidance or a debt concern. "Evaluate strategic opportunities" can just as easily mean defensive M&A or shoring up the balance sheet.`,
+    bull:`Pausing a buyback to fund investment is a routine, often shareholder-friendly choice — it can mean management sees higher-return uses of cash than its own shares. The word is "temporarily," and the stated reason is opportunity, not distress. Plenty of healthy companies toggle repurchases quarter to quarter around deals and capex. Read on its own, this is a reallocation, not a warning.`,
+    score:5, verdict:`Ambiguous — a genuine signal, but direction unclear.`,
+    plain:`In plain terms: the company quietly paused buying back its own shares — it may just want cash on hand, or it may be bracing for trouble.`,
+    why:`This one is honestly balanced. A paused buyback removes a support for the stock and can flag caution, but the explicit "strategic investment" rationale is plausible and sometimes positive. Without guidance or balance-sheet context it is a yellow flag, not a red one — exactly why a human should look, not auto-score it.`,
+    watch:`This quarter's guidance and free-cash-flow commentary; any subsequent 8-K announcing an acquisition or a new debt facility.`}
+};
+
+/* ===== real examples (public filings — run in Live mode) =============== */
+const REAL={
+  bbby:{delta:`Bed Bath & Beyond Inc. — 10-Q, Liquidity (filed Jan 2023)
+
+PRIOR QUARTER (representative):
+"The Company believes that its cash and cash equivalents, together with
+ cash generated from operations and availability under its credit
+ facilities, will be sufficient to fund its operations."
+
+THIS QUARTER (verbatim):
+"Given the Company's recurring losses and negative cash flow from
+ operations ... the Company has concluded that there is substantial doubt
+ about the Company's ability to continue as a going concern."`},
+  chegg:{delta:`Chegg, Inc. — 10-K, Risk Factors (representative of its 2023 AI disclosure)
+
+PRIOR YEAR:
+"We face competition from a range of established and emerging education
+ and information services."
+
+THIS YEAR:
+"Developments in artificial intelligence, including generative AI tools
+ such as ChatGPT, could reduce demand for our products and services and
+ increase competition, which could adversely affect our business, results
+ of operations and financial condition."`}
+};
+
+/* ===== helpers ========================================================= */
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let running=false, backendUp=false, mode="live";
+function setMode(m){
+  mode=m;
+  $("mLive").classList.toggle("is-on", m==="live");
+  $("mDemo").classList.toggle("is-on", m==="demo");
+  setBadge(m==="demo" ? "demo" : (backendUp ? "ready" : "demo"));
+}
+const BODY={context:"b-context",bear:"b-bear",bull:"b-bull"};
+const CARD={context:"a-context",bear:"a-bear",bull:"a-bull"};
+
+function setBadge(mode){
+  // 'demo' = no backend (canned data) · 'ready' = backend up · 'running' = live agents
+  const b=$("badge");
+  const map={demo:["DEMO · MOCK DATA",false],ready:["LIVE · READY",true],running:["LIVE · RUNNING",true]};
+  const m=map[mode]||map.demo;
+  b.textContent=m[0];
+  b.classList.toggle("live", m[1]);
+}
+function reset(){
+  ["context","bear","bull"].forEach(k=>{$(BODY[k]).textContent="";$(BODY[k]).classList.remove("caret");});
+  ["context","bear","bull"].forEach(k=>$(CARD[k]).className="agent");
+  $("ruling").classList.remove("show");
+  $("scoreNum").textContent="—";$("scoreNum").style.color="";
+  $("scoreCap").textContent="awaiting ruling";$("scoreCap").style.color="";
+  $("vLine").textContent="The committee is deliberating…";
+  $("vPlain").hidden=true;
+  $("vWhy").textContent="…";$("vWatch").textContent="—";
+  buildMeter(0,"var(--seg-idle)");
+}
+function buildMeter(n,color){
+  const m=$("meter");m.innerHTML="";
+  for(let i=1;i<=10;i++){const s=document.createElement("span");s.className="seg";
+    if(i<=n)s.style.background=color;m.appendChild(s);}
+}
+function css(v){return getComputedStyle(root).getPropertyValue(v).trim();}
+function colorFor(score){return css(score>=7?"--crit":score>=4?"--warn":"--good");}
+function escapeHtml(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+
+async function fillRuling(o){
+  const r=$("ruling");r.classList.add("show");
+  if(!reduce) r.scrollIntoView({behavior:"smooth",block:"center"});
+  const col=colorFor(o.score);
+  $("scoreNum").style.color=col;
+  $("scoreCap").textContent=o.score>=7?"material":o.score>=4?"watch":"noise";
+  $("scoreCap").style.color=col;
+  if(reduce){$("scoreNum").textContent=o.score;buildMeter(o.score,col);}
+  else{for(let n=0;n<=o.score;n++){$("scoreNum").textContent=n;buildMeter(n,col);await sleep(70);}}
+  $("vLine").textContent=o.verdict||"See the committee's reasoning.";
+  if(o.plain){ $("vPlain").textContent=o.plain; $("vPlain").hidden=false; }
+  else{ $("vPlain").hidden=true; }
+  $("vWhy").textContent=o.why||"—";
+  $("vWatch").textContent=o.watch||"—";
+}
+
+/* ===== live mode (stream from the backend) ============================= */
+async function runLive(text){
+  const res=await fetch("/api/investigate",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({delta:text})});
+  if(!res.ok || !res.body) throw new Error("no-backend");
+  reset();
+  const reader=res.body.getReader(), dec=new TextDecoder();
+  let buf="", sawToken=false;
+  while(true){
+    const {value,done}=await reader.read();
+    if(done) break;
+    buf+=dec.decode(value,{stream:true});
+    let nl;
+    while((nl=buf.indexOf("\n"))>=0){
+      const line=buf.slice(0,nl).trim(); buf=buf.slice(nl+1);
+      if(!line) continue;
+      let ev; try{ev=JSON.parse(line);}catch(e){continue;}
+      if(ev.type==="token"){
+        if(!sawToken){sawToken=true;setBadge("running");}
+        const el=$(BODY[ev.agent]);
+        if(el){el.classList.add("caret");el.textContent+=ev.text;}
+      }else if(ev.type==="start"){
+        if(ev.agent in CARD){
+          const c=$(CARD[ev.agent]);c.className="agent active";
+          if(!reduce) c.scrollIntoView({behavior:"smooth",block:"center"});
+        }
+      }else if(ev.type==="end"){
+        if(ev.agent in CARD){$(CARD[ev.agent]).className="agent done";}
+        const el=$(BODY[ev.agent]); if(el) el.classList.remove("caret");
+      }else if(ev.type==="ruling"){
+        await fillRuling(ev);
+      }else if(ev.type==="error"){
+        const n=$("notice");n.hidden=false;
+        n.innerHTML="<b>Live agent error:</b> "+escapeHtml(ev.message||"unknown")+
+          ". Check LITELLM_API_KEY, the base URL and model names in your .env.";
+      }
+    }
+  }
+  if(!sawToken) throw new Error("no-stream"); // nothing came back -> fall back
+}
+
+/* ===== mock mode ======================================================= */
+function findCase(text){
+  const t=text.trim();
+  for(const k in CASES){if(CASES[k].delta.trim()===t)return CASES[k];}
+  if(/going concern|substantial doubt/i.test(t))return CASES.going;
+  if(/repurchase|buyback/i.test(t))return CASES.buyback;
+  if(/carrier|freight/i.test(t))return CASES.carrier;
+  return null;
+}
+async function type(elId,text){
+  const el=$(elId);el.textContent="";el.classList.add("caret");
+  if(reduce){el.textContent=text;el.classList.remove("caret");return;}
+  for(let i=0;i<text.length;i+=2){el.textContent=text.slice(0,i+2);await sleep(6);}
+  el.textContent=text;el.classList.remove("caret");
+}
+async function runAgentMock(key,text){
+  const c=$(CARD[key]);c.className="agent active";
+  if(!reduce) c.scrollIntoView({behavior:"smooth",block:"center"});
+  await sleep(reduce?0:360);
+  await type(BODY[key],text);
+  c.className="agent done";await sleep(reduce?0:150);
+}
+async function runMock(text){
+  setBadge("demo");
+  const c=findCase(text);
+  if(!c){
+    const n=$("notice");n.hidden=false;
+    n.innerHTML="<b>This one needs Live mode.</b> Demo only has the 3 grey sample cases. Switch the toggle to <b>Live</b> (backend running) to analyze the real examples or your own text.";
+    return;
+  }
+  reset();
+  await runAgentMock("context",c.context);
+  await runAgentMock("bear",c.bear);
+  await runAgentMock("bull",c.bull);
+  await fillRuling(c);
+}
+
+/* ===== run ============================================================= */
+async function run(){
+  if(running) return;
+  running=true;$("run").disabled=true;$("notice").hidden=true;
+  const text=$("delta").value.trim();
+  if(!text){$("run").disabled=false;running=false;return;}
+  if(mode==="demo"){
+    await runMock(text);           // user chose demo -> canned data, no spend
+  }else{
+    try{ await runLive(text); }     // live agents
+    catch(e){ await runMock(text);} // backend unreachable -> fall back
+  }
+  running=false;$("run").disabled=false;
+  if(mode==="live") refreshBudget();  // spend may have changed after a live run
+}
+
+/* ===== budget meter ==================================================== */
+async function refreshBudget(){
+  try{
+    const r=await fetch("/api/budget");
+    if(!r.ok) throw new Error("no-backend");
+    const d=await r.json();
+    if(d.error || d.spent==null) throw new Error(d.error||"no-data");
+    const lim=d.limit||25, spent=d.spent||0, frac=Math.max(0,Math.min(1, spent/lim));
+    $("budgetFill").style.width=(frac*100).toFixed(1)+"%";
+    $("budgetFill").style.background=css(frac>=0.9?"--crit":frac>=0.7?"--warn":"--good");
+    $("budgetText").textContent="$"+spent.toFixed(2)+" / $"+lim.toFixed(0);
+    backendUp=true;
+    $("mLive").disabled=false;
+    if(mode==="live" && !running) setBadge("ready");
+  }catch(e){
+    $("budgetText").textContent="n/a";   // backend down: show it's unavailable
+    $("budgetFill").style.width="0%";
+    backendUp=false;
+    $("mLive").disabled=true;   // live unavailable -> fall to demo
+    setMode("demo");
+  }
+}
+
+/* ===== display settings (show/hide header controls) ==================== */
+const OPTS=[["opt-budget","hide-budget"],["opt-mode","hide-mode"],["opt-theme","hide-theme"]];
+function applyOpts(){
+  OPTS.forEach(([id,cls])=>document.body.classList.toggle(cls, !$(id).checked));
+  try{localStorage.setItem("dwr-opts", JSON.stringify(OPTS.map(([id])=>$(id).checked)));}catch(e){}
+}
+(function initOpts(){
+  let saved=null; try{saved=JSON.parse(localStorage.getItem("dwr-opts"));}catch(e){}
+  if(Array.isArray(saved)) OPTS.forEach(([id],i)=>{ if(typeof saved[i]==="boolean") $(id).checked=saved[i]; });
+  applyOpts();
+})();
+OPTS.forEach(([id])=>$(id).addEventListener("change",applyOpts));
+$("gear").addEventListener("click",(e)=>{
+  e.stopPropagation();
+  const s=$("settings"); s.hidden=!s.hidden;
+  $("gear").setAttribute("aria-expanded", String(!s.hidden));
+});
+document.addEventListener("click",(e)=>{
+  if(!$("settings").hidden && !e.target.closest(".settings-wrap")){
+    $("settings").hidden=true; $("gear").setAttribute("aria-expanded","false");
+  }
+});
+
+/* wire up */
+$("delta").value=CASES.carrier.delta;
+refreshBudget();
+document.querySelectorAll(".chip").forEach(ch=>ch.addEventListener("click",()=>{
+  const src=CASES[ch.dataset.s]||REAL[ch.dataset.s];
+  if(src){ $("delta").value=src.delta; $("notice").hidden=true; reset(); }
+}));
+$("run").addEventListener("click",run);
+$("mLive").addEventListener("click",()=>{ if(!$("mLive").disabled) setMode("live"); });
+$("mDemo").addEventListener("click",()=>setMode("demo"));
+</script>
+</body>
+</html>

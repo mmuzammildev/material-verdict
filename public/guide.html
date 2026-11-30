@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Delta War-Room · Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f3f4f8; --panel:#ffffff; --panel-2:#f1f2f6; --field:#f7f8fb;
+    --line:#dadde6; --ink:#1b1e28; --muted:#5b6274;
+    --accent:#e63341; --accent-2:#ffcf33; --gold-ink:#946600;
+    --good:#1f8f57; --warn:#b4760c; --crit:#d12535;
+    --display:"JetBrains Mono",ui-monospace,monospace;
+    --body:"Sora",system-ui,sans-serif; color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#0b0d13; --panel:#141824; --panel-2:#1a1f2e; --field:#0b0d13;
+    --line:#2a3042; --ink:#e9ebf2; --muted:#888fa6;
+    --accent:#e63341; --accent-2:#ffd23f; --gold-ink:#ffd23f;
+    --good:#43b581; --warn:#f0a93b; --crit:#e6414e; color-scheme:dark;}}
+  :root[data-theme="dark"]{
+    --bg:#0b0d13; --panel:#141824; --panel-2:#1a1f2e; --field:#0b0d13;
+    --line:#2a3042; --ink:#e9ebf2; --muted:#888fa6;
+    --accent:#e63341; --accent-2:#ffd23f; --gold-ink:#ffd23f;
+    --good:#43b581; --warn:#f0a93b; --crit:#e6414e; color-scheme:dark;}
+
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:22px 20px 70px}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:8px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .invader{width:30px;height:30px;flex:none}.invader rect{fill:var(--accent)}
+  .eyebrow{font-family:var(--display);font-size:10.5px;letter-spacing:.3em;color:var(--muted);
+    text-transform:uppercase;margin:0 0 2px}
+  h1{font-family:var(--display);font-weight:700;font-size:21px;margin:0}
+  .hdr-right{display:flex;align-items:center;gap:10px}
+  .back{font-family:var(--display);font-size:12px;font-weight:700;letter-spacing:.04em;
+    text-decoration:none;color:#fff;background:var(--accent);padding:9px 13px;border-radius:8px;
+    white-space:nowrap}
+  .back:hover{filter:brightness(1.08)}
+  .themebtn{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+  .themebtn:hover{border-color:var(--accent)}
+  .themebtn svg{width:17px;height:17px;display:none;stroke:currentColor;fill:none;stroke-width:2}
+  .themebtn.is-dark .sun{display:block}.themebtn.is-light .moon{display:block}
+
+  .lede{font-size:17px;color:var(--ink);margin:22px 0 6px;text-wrap:pretty}
+  .lede b{color:var(--accent)}
+  h2{font-family:var(--display);font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);margin:34px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+  p{margin:0 0 14px;color:var(--ink)}
+  .sub{color:var(--muted)}
+
+  .crew{display:grid;gap:10px}
+  .member{display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:start;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  @media (max-width:520px){.member{grid-template-columns:1fr;gap:4px}}
+  .m-name{font-family:var(--display);font-weight:700;font-size:13px}
+  .m-tag{font-family:var(--display);font-size:10px;letter-spacing:.06em;color:var(--muted);margin-top:3px}
+  .member p{margin:0;font-size:14px}
+
+  .lights{display:grid;gap:8px;margin:2px 0 14px}
+  .light{display:flex;align-items:center;gap:11px;font-size:14.5px}
+  .pip{width:12px;height:12px;border-radius:50%;flex:none}
+  .pip.r{background:var(--crit)}.pip.a{background:var(--warn)}.pip.g{background:var(--good)}
+  .light b{font-family:var(--display);font-size:12px;letter-spacing:.04em}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 14px}
+  .card p:last-child{margin-bottom:0}
+  code{font-family:var(--display);font-size:12.5px;background:var(--field);border:1px solid var(--line);
+    padding:1px 5px;border-radius:4px}
+  .cta{display:inline-block;margin-top:8px;font-family:var(--display);font-weight:700;font-size:13px;
+    letter-spacing:.06em;text-decoration:none;color:#fff;background:var(--accent);
+    padding:12px 18px;border-radius:9px}
+  .cta:hover{filter:brightness(1.08)}
+  .foot{color:var(--muted);font-size:12px;margin-top:34px;font-family:var(--display);letter-spacing:.03em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg class="invader" viewBox="0 0 11 10" aria-hidden="true">
+        <rect x="3" y="0" width="1" height="1"/><rect x="7" y="0" width="1" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/>
+        <rect x="2" y="2" width="7" height="3"/>
+        <rect x="4" y="3" width="1" height="1" fill="var(--bg)"/><rect x="6" y="3" width="1" height="1" fill="var(--bg)"/>
+        <rect x="1" y="5" width="9" height="1"/>
+        <rect x="1" y="6" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/>
+        <rect x="3" y="6" width="5" height="1"/>
+        <rect x="3" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/>
+      </svg>
+      <div><p class="eyebrow">Delta War-Room</p><h1>Guide</h1></div>
+    </div>
+    <div class="hdr-right">
+      <a class="back" href="index.html">← Back to app</a>
+      <button class="themebtn is-dark" id="theme" aria-label="Toggle light or dark theme">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <p class="lede">Public companies bury the important changes deep inside hundred-page filings. Delta War-Room reads one of those changes and tells you, in seconds, <b>whether it's a red flag worth acting on — and why.</b></p>
+  <p class="sub">Think of it as a second opinion from a small investment committee that never sleeps and works for free.</p>
+
+  <h2>The problem it solves</h2>
+  <p>Every quarter, a company files a new report with regulators. Most of it is identical to last quarter — but a few sentences change, and those changes can matter a lot: a new warning about running out of cash, a quiet admission that one customer is now 70% of revenue, a buyback getting paused. Analysts spend hours hunting for those sentences. This finds the change and judges it for you.</p>
+
+  <h2>How it works — meet the committee</h2>
+  <p>Instead of one computer spitting out a score, four specialists each do one job and hand off to the next. You watch them work in real time.</p>
+  <div class="crew">
+    <div class="member"><div><div class="m-name">The Reader</div><div class="m-tag">context</div></div>
+      <p>Summarizes what actually changed between this filing and the last one — in plain terms, no opinion yet.</p></div>
+    <div class="member"><div><div class="m-name">The Skeptic</div><div class="m-tag">bear</div></div>
+      <p>Argues the change is a real red flag, quoting the wording and spelling out the risk.</p></div>
+    <div class="member"><div><div class="m-name">The Optimist</div><div class="m-tag">bull</div></div>
+      <p>Pushes back — argues it's routine boilerplate and rebuts the Skeptic's strongest point.</p></div>
+    <div class="member"><div><div class="m-name">The Judge</div><div class="m-tag">chair</div></div>
+      <p>Weighs both sides and makes the call: a score, a one-line verdict, and what to watch next.</p></div>
+  </div>
+  <p class="sub">Having them argue is the point — a lone opinion sounds confident even when the truth is murky. A debate surfaces both sides and stays honest when the signal is genuinely mixed.</p>
+
+  <h2>How to read the result</h2>
+  <p>The Judge scores the change from 1 to 10 on how much it matters. The quick read is the colour:</p>
+  <div class="lights">
+    <div class="light"><span class="pip r"></span><b>7–10 · Red flag</b> — material. Worth a real look.</div>
+    <div class="light"><span class="pip a"></span><b>4–6 · Worth watching</b> — a genuine signal, but direction unclear.</div>
+    <div class="light"><span class="pip g"></span><b>1–3 · Routine</b> — ordinary disclosure, little to see.</div>
+  </div>
+  <p>Below the score you get the <b>verdict</b> (the call in one line), the <b>why</b> (how the two sides were weighed), and <b>watch next</b> (the one thing to track from here).</p>
+
+  <h2>Live vs Demo</h2>
+  <div class="card">
+    <p><b>Live</b> runs the real agents on a Claude API key and analyzes whatever filing text you paste in. The budget meter shows how much of the $25 key has been spent.</p>
+    <p><b>Demo</b> replays three built-in sample cases with no API calls — handy for a quick walkthrough without spending anything. Use the switch in the input panel to choose; the gear menu lets you hide the meter and flags for a cleaner view.</p>
+  </div>
+
+  <h2>Under the hood <span class="sub">(for the technically curious)</span></h2>
+  <p>It's a genuine multi-agent system, not one prompt. A Python backend runs the four agents in sequence through SSI's <code>LiteLLM</code> gateway — the cheap <code>Haiku</code> model for the quick summary, <code>Sonnet</code> for the reasoning and the ruling — and streams each agent's words to the page as they're written. The sample data is fictional or from public filings only. The app is a FastAPI server deployed on Vercel.</p>
+
+  <a class="cta" href="index.html">Try it →</a>
+
+  <p class="foot">SSI Agent-A-Thon · Delta War-Room</p>
+</div>
+
+<script>
+  const root=document.documentElement;
+  function resolved(){const a=root.getAttribute("data-theme");return a||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}
+  function apply(t){root.setAttribute("data-theme",t);try{localStorage.setItem("dwr-theme",t);}catch(e){}
+    const b=document.getElementById("theme");b.classList.toggle("is-dark",t==="dark");b.classList.toggle("is-light",t==="light");}
+  (function(){let s=null;try{s=localStorage.getItem("dwr-theme");}catch(e){}apply(s||resolved());})();
+  document.getElementById("theme").addEventListener("click",()=>apply(resolved()==="dark"?"light":"dark"));
+</script>
+</body>
+</html>
