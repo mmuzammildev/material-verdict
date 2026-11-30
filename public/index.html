@@ -149,6 +149,25 @@
     vertical-align:middle}
 
   .flow{display:flex;flex-direction:column;gap:14px}
+  .pipe{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .pnode{display:flex;align-items:center;gap:7px;font-family:var(--display);font-size:11.5px;
+    font-weight:700;letter-spacing:.03em;padding:7px 11px;border-radius:8px;border:1px solid var(--line);
+    color:var(--muted);background:var(--panel-2);transition:border-color .25s,color .25s,box-shadow .25s}
+  .pnode::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dot-idle);flex:none}
+  .pnode.active{color:var(--ink);border-color:var(--accent);
+    box-shadow:0 0 0 1px var(--accent),0 8px 20px -9px rgba(230,51,65,.75)}
+  .pnode.active::before{background:var(--accent-2);animation:ppulse 1.1s ease-out infinite}
+  @keyframes ppulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent-2) 65%,transparent)}
+    100%{box-shadow:0 0 0 8px transparent}}
+  .pnode.done{color:var(--ink);border-color:var(--done-line)}
+  .pnode.done::before{background:var(--good)}
+  .pnode.verdict.done{border-color:color-mix(in srgb,var(--gold-ink) 55%,var(--line))}
+  .pnode.verdict.done::before{background:var(--gold-ink)}
+  .parrow{color:var(--muted);font-family:var(--display);font-size:12px;flex:none}
+  .parrow::after{content:"\2192"}
+  .parrow.vs::after{content:"\21C4"}
+  @media (prefers-reduced-motion:reduce){.pnode.active::before{animation:none}}
   .debate{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   @media (max-width:560px){.debate{grid-template-columns:1fr}}
   .agent{background:var(--panel);border:1px solid var(--line);border-radius:12px;
@@ -306,6 +325,18 @@
     </section>
 
     <section class="flow">
+      <div class="pipe" id="pipe" aria-label="Agent pipeline">
+        <div class="pnode" id="p-context"><span class="pname">Reader</span></div>
+        <span class="parrow"></span>
+        <div class="pnode" id="p-bear"><span class="pname">Skeptic</span></div>
+        <span class="parrow vs"></span>
+        <div class="pnode" id="p-bull"><span class="pname">Optimist</span></div>
+        <span class="parrow"></span>
+        <div class="pnode" id="p-chair"><span class="pname">Judge</span></div>
+        <span class="parrow"></span>
+        <div class="pnode verdict" id="p-verdict"><span class="pname">Verdict</span></div>
+      </div>
+
       <div class="agent" id="a-context">
         <div class="agent-top">
           <span class="dot"></span>
@@ -522,6 +553,9 @@ function trace(kind,text){
   $("traceCount").textContent=$("traceLog").children.length+" events";
 }
 function leanShort(l){ return l==="SPLIT"?"committee split":("sided with The "+(l==="SKEPTIC"?"Skeptic":"Optimist")); }
+function setNode(agent,state){ const el=$("p-"+agent); if(!el) return;
+  el.classList.remove("active","done"); if(state) el.classList.add(state); }
+function resetPipe(){ ["context","bear","bull","chair","verdict"].forEach(a=>setNode(a,null)); }
 
 function setBadge(mode){
   // 'demo' = no backend (canned data) · 'ready' = backend up · 'running' = live agents
@@ -535,7 +569,7 @@ function reset(){
   ["context","bear","bull"].forEach(k=>{$(BODY[k]).textContent="";$(BODY[k]).classList.remove("caret");});
   ["context","bear","bull","chair"].forEach(k=>$(CARD[k]).className="agent");
   $("b-chair").textContent="";$("vConf").textContent="";$("vLeaned").hidden=true;
-  clearTrace();
+  clearTrace();resetPipe();
   $("ruling").classList.remove("show");
   $("scoreNum").textContent="—";$("scoreNum").style.color="";
   $("scoreCap").textContent="awaiting ruling";$("scoreCap").style.color="";
@@ -604,15 +638,16 @@ async function runLive(text){
           if(ev.agent==="chair"){ $("b-chair").textContent=JUDGE_THINKING; }
           if(!reduce) c.scrollIntoView({behavior:"smooth",block:"center"});
         }
-        if(ev.agent in TRACE_LABEL) trace("start",TRACE_LABEL[ev.agent]+" started");
+        if(ev.agent in TRACE_LABEL){ trace("start",TRACE_LABEL[ev.agent]+" started"); setNode(ev.agent,"active"); }
       }else if(ev.type==="end"){
         if(ev.agent in CARD){$(CARD[ev.agent]).className="agent done";}
         const el=$(BODY[ev.agent]); if(el) el.classList.remove("caret");
-        if(ev.agent in TRACE_LABEL) trace("done",TRACE_LABEL[ev.agent]+" finished");
+        if(ev.agent in TRACE_LABEL){ trace("done",TRACE_LABEL[ev.agent]+" finished"); setNode(ev.agent,"done"); }
       }else if(ev.type==="ruling"){
         $("a-chair").className="agent done"; $("b-chair").textContent="Verdict delivered ↓";
-        trace("done",TRACE_LABEL.chair+" finished");
+        trace("done",TRACE_LABEL.chair+" finished"); setNode("chair","done"); setNode("verdict","active");
         await fillRuling(ev);
+        setNode("verdict","done");
         trace("verdict","Verdict: "+ev.score+"/10"+(ev.confidence!=null?(" · "+ev.confidence+"% conf"):"")+(ev.leaned?(" · "+leanShort(ev.leaned)):""));
       }else if(ev.type==="error"){
         const n=$("notice");n.hidden=false;
@@ -641,11 +676,11 @@ async function type(elId,text){
 }
 async function runAgentMock(key,text){
   const c=$(CARD[key]);c.className="agent active";
-  trace("start",TRACE_LABEL[key]+" started");
+  trace("start",TRACE_LABEL[key]+" started");setNode(key,"active");
   if(!reduce) c.scrollIntoView({behavior:"smooth",block:"center"});
   await sleep(reduce?0:360);
   await type(BODY[key],text);
-  c.className="agent done";trace("done",TRACE_LABEL[key]+" finished");await sleep(reduce?0:150);
+  c.className="agent done";trace("done",TRACE_LABEL[key]+" finished");setNode(key,"done");await sleep(reduce?0:150);
 }
 async function runMock(text){
   setBadge("demo");
@@ -660,11 +695,12 @@ async function runMock(text){
   await runAgentMock("bear",c.bear);
   await runAgentMock("bull",c.bull);
   $("a-chair").className="agent active";$("b-chair").textContent=JUDGE_THINKING;
-  trace("start",TRACE_LABEL.chair+" started");
+  trace("start",TRACE_LABEL.chair+" started");setNode("chair","active");
   if(!reduce){ $("a-chair").scrollIntoView({behavior:"smooth",block:"center"}); await sleep(850); }
   $("a-chair").className="agent done";$("b-chair").textContent="Verdict delivered ↓";
-  trace("done",TRACE_LABEL.chair+" finished");
+  trace("done",TRACE_LABEL.chair+" finished");setNode("chair","done");setNode("verdict","active");
   await fillRuling(c);
+  setNode("verdict","done");
   trace("verdict","Verdict: "+c.score+"/10"+(c.confidence!=null?(" · "+c.confidence+"% conf"):"")+(c.leaned?(" · "+leanShort(c.leaned)):""));
 }
 
