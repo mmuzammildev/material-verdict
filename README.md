@@ -1,4 +1,4 @@
-# Delta War-Room
+# Second Opinion
 
 A multi-agent SEC-filing analyst for the SSI Agent-A-Thon. One filing change
 goes in; a crew of agents investigates it — **Context → Bear ⇄ Bull → Chair** —
