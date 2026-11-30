@@ -84,6 +84,7 @@ CHAIR_SYS = (
     "bull. Reply in EXACTLY this format, each on its own line, and keep it "
     "tight:\n"
     "MATERIALITY: <an integer 1-10>\n"
+    "CONFIDENCE: <an integer 0-100, how sure you are of this call>\n"
     "VERDICT: <one short line>\n"
     "PLAIN: <one sentence a non-expert understands, naming the real-world "
     "stakes in human terms — no finance jargon>\n"
@@ -129,8 +130,12 @@ def parse_ruling(text: str) -> dict:
     score = int(score_m.group(1)) if score_m else 5
     score = max(1, min(10, score))
 
+    conf_m = re.search(r"CONFIDENCE\s*:?\s*(\d{1,3})", text, re.I)
+    confidence = max(0, min(100, int(conf_m.group(1)))) if conf_m else None
+
     return {
         "score": score,
+        "confidence": confidence,
         "verdict": first_line("VERDICT") or "See the committee's reasoning.",
         "plain": first_line("PLAIN"),
         "why": block("WHY", "WATCH"),
