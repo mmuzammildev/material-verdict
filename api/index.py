@@ -85,6 +85,7 @@ CHAIR_SYS = (
     "tight:\n"
     "MATERIALITY: <an integer 1-10>\n"
     "CONFIDENCE: <an integer 0-100, how sure you are of this call>\n"
+    "LEANED: <SKEPTIC, OPTIMIST, or SPLIT — whose argument carried more weight>\n"
     "VERDICT: <one short line>\n"
     "PLAIN: <one sentence a non-expert understands, naming the real-world "
     "stakes in human terms — no finance jargon>\n"
@@ -133,9 +134,13 @@ def parse_ruling(text: str) -> dict:
     conf_m = re.search(r"CONFIDENCE\s*:?\s*(\d{1,3})", text, re.I)
     confidence = max(0, min(100, int(conf_m.group(1)))) if conf_m else None
 
+    leaned_m = re.search(r"LEANED\s*:?\s*(SKEPTIC|OPTIMIST|SPLIT)", text, re.I)
+    leaned = leaned_m.group(1).upper() if leaned_m else None
+
     return {
         "score": score,
         "confidence": confidence,
+        "leaned": leaned,
         "verdict": first_line("VERDICT") or "See the committee's reasoning.",
         "plain": first_line("PLAIN"),
         "why": block("WHY", "WATCH"),

@@ -203,6 +203,9 @@
   .verdict h3{margin:0 0 4px;font-family:var(--display);font-size:11px;letter-spacing:.2em;
     text-transform:uppercase;color:var(--gold-ink)}
   .verdict .v-line{font-size:16px;font-weight:600;margin:0 0 10px}
+  .leaned{display:inline-flex;align-items:center;gap:6px;font-family:var(--display);
+    font-size:11px;font-weight:700;letter-spacing:.04em;padding:5px 10px;border-radius:6px;
+    margin:0 0 12px;background:color-mix(in srgb, currentColor 12%, transparent)}
   .v-plain{font-size:14.5px;line-height:1.5;color:var(--ink);margin:0 0 14px;padding:10px 12px;
     background:color-mix(in srgb, var(--gold-ink) 9%, transparent);
     border-left:3px solid var(--gold-ink);border-radius:0 7px 7px 0}
@@ -336,6 +339,7 @@
           <div class="verdict">
             <h3>Chair's ruling</h3>
             <p class="v-line" id="vLine">The committee has not met yet.</p>
+            <div class="leaned" id="vLeaned" hidden></div>
             <p class="v-plain" id="vPlain" hidden></p>
             <dl>
               <div><dt>Why</dt><dd id="vWhy">Run an investigation to see the crew reach a verdict.</dd></div>
@@ -392,7 +396,7 @@ THIS YEAR:
 • Direction: materially stronger. The risk went from qualitative to a quantified, single-point dependency.`,
     bear:`This is a textbook concentration risk that just got worse. "A limited number of carriers" became "a single carrier for ~70% of freight volume" with "no long-term contract" — a quantified, un-hedged dependency. Management's own words admit the loss "would have a material adverse effect" and that recovery "could take several quarters." Disclosure teams don't add that specificity unless the risk became real enough to fear liability for omitting it. For a logistics issuer, losing 70% of freight capacity for multiple quarters is close to an existential operating event.`,
     bull:`The bear is reading intent into boilerplate. Nothing here says the relationship is actually at risk — a vague prior disclosure was simply made more specific, which counsel pushes every year to cut omission liability. Single-carrier reliance is common and often efficient in regional logistics, and "70%, no contract" can equally describe a stable, mutually dependent relationship. "Material adverse effect" and "several quarters" are the standard hedges in nearly every risk factor. Absent a concrete trigger — a termination notice, a pricing dispute — this is a wording upgrade, not new information.`,
-    score:8, confidence:72, verdict:`Material change — track it, don't dismiss it.`,
+    score:8, confidence:72, leaned:"SKEPTIC", verdict:`Material change — track it, don't dismiss it.`,
     plain:`In plain terms: this company now leans on a single trucking partner for most of its deliveries — if that partner walks, shipments could stall for months.`,
     why:`The bull is right that risk-factor language inflates over time, but moving from qualitative to a quantified 70% single-carrier dependency with no contract is a real information gain, not just phrasing. For a logistics issuer that concentration sits on the core operating model, which pushes it above a routine update.`,
     watch:`Next 10-Q — whether the 70% figure moves or a second carrier appears, and any 8-K mentioning carrier or freight contracts.`},
@@ -412,7 +416,7 @@ THIS QUARTER:
 • Direction: dramatically stronger — specific, legally weighted language.`,
     bear:`"Going concern" and "substantial doubt" are not soft words — they are the exact phrase auditors require when survival is genuinely in question. The company dropped a clean "sufficient for twelve months" and replaced it with "may not be sufficient… absent additional financing." That is a company telling you it needs to raise money or cut deeply, and soon. Equity holders face dilution at best and wipeout at worst. This is the single most material line a filing can add.`,
     bull:`Going-concern language is serious, but it is also frequently a conservative, auditor-driven flag cured within a quarter or two by a raise or a cost cut. Early-stage device companies trip this threshold routinely without failing. The sentence explicitly leaves the door open — "absent additional financing" — so a single funding round removes it. It signals financing risk, not a confirmed collapse.`,
-    score:9, confidence:88, verdict:`Highly material — this is the line that moves the stock.`,
+    score:9, confidence:88, leaned:"SKEPTIC", verdict:`Highly material — this is the line that moves the stock.`,
     plain:`In plain terms: the company is formally warning it may run out of money within a year unless it raises more cash.`,
     why:`Both sides agree the language is heavy; the disagreement is only about cure odds. But a first-time going-concern flag is a discrete, high-impact information event regardless of outcome — the market reprices financing and dilution risk immediately. The bull's "often cured" point affects what to watch, not how material the change is.`,
     watch:`Any 8-K or S-1/shelf registration signalling a raise; the next 10-Q for whether the going-concern language is removed or repeated.`},
@@ -431,7 +435,7 @@ THIS QUARTER:
 • Direction: a reversal in stated capital-allocation posture, softly worded.`,
     bear:`Companies pause buybacks when they are worried about cash, not when things are going well. "Preserve balance-sheet flexibility" is the polite version of "we may need the money." Pulling a $500M program that was actively running removes a standing bid under the stock and often precedes weaker guidance or a debt concern. "Evaluate strategic opportunities" can just as easily mean defensive M&A or shoring up the balance sheet.`,
     bull:`Pausing a buyback to fund investment is a routine, often shareholder-friendly choice — it can mean management sees higher-return uses of cash than its own shares. The word is "temporarily," and the stated reason is opportunity, not distress. Plenty of healthy companies toggle repurchases quarter to quarter around deals and capex. Read on its own, this is a reallocation, not a warning.`,
-    score:5, confidence:55, verdict:`Ambiguous — a genuine signal, but direction unclear.`,
+    score:5, confidence:55, leaned:"SPLIT", verdict:`Ambiguous — a genuine signal, but direction unclear.`,
     plain:`In plain terms: the company quietly paused buying back its own shares — it may just want cash on hand, or it may be bracing for trouble.`,
     why:`This one is honestly balanced. A paused buyback removes a support for the stock and can flag caution, but the explicit "strategic investment" rationale is plausible and sometimes positive. Without guidance or balance-sheet context it is a yellow flag, not a red one — exactly why a human should look, not auto-score it.`,
     watch:`This quarter's guidance and free-cash-flow commentary; any subsequent 8-K announcing an acquisition or a new debt facility.`}
@@ -489,7 +493,7 @@ function setBadge(mode){
 function reset(){
   ["context","bear","bull"].forEach(k=>{$(BODY[k]).textContent="";$(BODY[k]).classList.remove("caret");});
   ["context","bear","bull","chair"].forEach(k=>$(CARD[k]).className="agent");
-  $("b-chair").textContent="";$("vConf").textContent="";
+  $("b-chair").textContent="";$("vConf").textContent="";$("vLeaned").hidden=true;
   $("ruling").classList.remove("show");
   $("scoreNum").textContent="—";$("scoreNum").style.color="";
   $("scoreCap").textContent="awaiting ruling";$("scoreCap").style.color="";
@@ -518,6 +522,12 @@ async function fillRuling(o){
   if(reduce){$("scoreNum").textContent=o.score;buildMeter(o.score,col);}
   else{for(let n=0;n<=o.score;n++){$("scoreNum").textContent=n;buildMeter(n,col);await sleep(70);}}
   $("vLine").textContent=o.verdict||"See the committee's reasoning.";
+  const LEAN={SKEPTIC:["⚖ Judge sided with The Skeptic","--crit"],
+    OPTIMIST:["⚖ Judge sided with The Optimist","--good"],
+    SPLIT:["⚖ The committee split","--warn"]};
+  if(o.leaned && LEAN[o.leaned]){ const L=LEAN[o.leaned];
+    $("vLeaned").textContent=L[0]; $("vLeaned").style.color=css(L[1]); $("vLeaned").hidden=false; }
+  else{ $("vLeaned").hidden=true; }
   if(o.plain){ $("vPlain").textContent=o.plain; $("vPlain").hidden=false; }
   else{ $("vPlain").hidden=true; }
   $("vWhy").textContent=o.why||"—";
